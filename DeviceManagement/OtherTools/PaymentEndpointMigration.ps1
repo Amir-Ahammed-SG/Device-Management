@@ -120,6 +120,7 @@ function Invoke-PaymentEndpointMigration {
         $context=Get-PaymentEndpointContext $service
         if($null -eq $context.StartedUtc){throw 'Payment Service process start time is unavailable; no changes made.'}
         $original=Read-PaymentEndpointFile $context.Path;$plan=Get-PaymentEndpointEdits $original.Text
+        Write-Host ('  PowerShell: '+$PSVersionTable.PSVersion.ToString()+' ('+$PSVersionTable.PSEdition+')')
         Write-Host ('  Service: '+$context.Name);Write-Host ('  Config : '+$context.Path)
         if(-not $plan.Changes.Count){Write-Host '  Matching msblocks endpoints: None. No file changes or restart needed.';return [pscustomobject]@{Status='Pass';Message='No matching endpoints found; no changes made.';ReturnToMenu=$true}}
         foreach($change in $plan.Changes){Write-Host ('  '+$change.Setting+': '+$change.Before+' -> '+$change.After)}
