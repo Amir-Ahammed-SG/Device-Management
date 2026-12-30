@@ -39,9 +39,26 @@ function Read-PaymentEndpointFile {
     [pscustomobject]@{Bytes=$bytes;Text=$encoding.GetString($bytes,$offset,$bytes.Length-$offset);Encoding=$encoding;PreambleLength=$offset}
 }
 
+function ConvertFrom-PaymentEndpointJson {
+    param([Parameter(Mandatory=$true)][string]$Text)
+    $output=New-Object Text.StringBuilder;$inString=$false;$escaped=$false;$lineComment=$false;$blockComment=$false
+    for($i=0;$i -lt $Text.Length;$i++){
+        $character=$Text[$i];$next=if($i+1 -lt $Text.Length){$Text[$i+1]}else{[char]0}
+        if($lineComment){if($character -in @("`r","`n")){$lineComment=$false;[void]$output.Append($character)};continue}
+        if($blockComment){if($character -eq '*' -and $next -eq '/'){$blockComment=$false;$i++;continue};if($character -in @("`r","`n")){[void]$output.Append($character)};continue}
+        if($inString){[void]$output.Append($character);if($escaped){$escaped=$false;continue};if($character -eq '\'){$escaped=$true;continue};if($character -eq '"'){$inString=$false};continue}
+        if($character -eq '"'){$inString=$true;[void]$output.Append($character);continue}
+        if($character -eq '/' -and $next -eq '/'){$lineComment=$true;$i++;continue}
+        if($character -eq '/' -and $next -eq '*'){$blockComment=$true;$i++;continue}
+        [void]$output.Append($character)
+    }
+    if($blockComment){throw 'appsettings.json contains an unterminated block comment.'}
+    ConvertFrom-Json -InputObject $output.ToString() -ErrorAction Stop
+}
+
 function Get-PaymentEndpointEdits {
     param([string]$Text)
-    $null=ConvertFrom-Json -InputObject $Text -ErrorAction Stop
+    $null=ConvertFrom-PaymentEndpointJson $Text
     $tokens=@([regex]::Matches($Text,'"(?:\\.|[^"\\])*"|//[^\r\n]*|/\*[\s\S]*?\*/|[{}\[\]:,]|[^\s{}\[\]:,]+') | Where-Object {$_.Value -notmatch '^/[/\*]'})
     if(-not $tokens.Count -or $tokens[0].Value -ne '{' -or $tokens[-1].Value -ne '}'){throw 'appsettings.json must be one JSON object.'}
     $keys=@('MonitoringServiceBaseUrl','CmsGatewayBaseUrl','OrderServiceBaseUrl');$seen=@{};$edits=New-Object 'Collections.Generic.List[object]';$changes=New-Object 'Collections.Generic.List[object]';$depth=0
@@ -66,7 +83,7 @@ function Set-PaymentEndpointFile {
     param([string]$Path,$Original,$Plan)
     if(-not $Plan.Changes.Count){return $null}
     $text=$Original.Text;foreach($edit in @($Plan.Edits|Sort-Object Index -Descending)){$text=$text.Remove($edit.Index,$edit.Length).Insert($edit.Index,$edit.Text)}
-    $null=ConvertFrom-Json -InputObject $text -ErrorAction Stop
+    $null=ConvertFrom-PaymentEndpointJson $text
     $body=$Original.Encoding.GetBytes($text);$candidate=New-Object byte[] ($Original.PreambleLength+$body.Length)
     if($Original.PreambleLength){[Buffer]::BlockCopy($Original.Bytes,0,$candidate,0,$Original.PreambleLength)}
     [Buffer]::BlockCopy($body,0,$candidate,$Original.PreambleLength,$body.Length)
@@ -125,7 +142,7 @@ function Invoke-PaymentEndpointMigration {
             Start-Sleep -Seconds 3
             $running=Get-CimInstance -ClassName Win32_Service -Filter ("Name='"+$context.Name.Replace("'","''")+"'") -ErrorAction Stop;$verified=Get-PaymentEndpointContext $running
             if($verified.ProcessId -ne $new.ProcessId -or $running.State -ne 'Running'){throw 'Service did not remain running after restart.'}
-            $actual=Read-PaymentEndpointFile $context.Path;$runtime=ConvertFrom-Json -InputObject $actual.Text -ErrorAction Stop
+            $actual=Read-PaymentEndpointFile $context.Path;$runtime=ConvertFrom-PaymentEndpointJson $actual.Text
             foreach($item in $plan.Changes){$p=$runtime.PSObject.Properties|Where-Object Name -CEQ $item.Setting|Select-Object -First 1;if(-not $p -or $p.Value -cne $item.After){throw ('Endpoint readback failed: '+$item.Setting)}}
             $logs=@();$logNote='No new Payment Middleware log could be verified.'
             $errors=@();$startup=@();$logLines=@()
