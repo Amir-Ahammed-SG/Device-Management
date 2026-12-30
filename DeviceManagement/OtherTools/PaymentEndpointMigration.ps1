@@ -120,7 +120,12 @@ function Invoke-PaymentEndpointMigration {
         $context=Get-PaymentEndpointContext $service
         if($null -eq $context.StartedUtc){throw 'Payment Service process start time is unavailable; no changes made.'}
         $original=Read-PaymentEndpointFile $context.Path;$plan=Get-PaymentEndpointEdits $original.Text
-        Write-Host ('  PowerShell: '+$PSVersionTable.PSVersion.ToString()+' ('+$PSVersionTable.PSEdition+')')
+        $fileVersion=[Diagnostics.FileVersionInfo]::GetVersionInfo($context.Executable).FileVersion;$paymentVersion=$null
+        foreach($versionFile in @((Join-Path (Split-Path $context.Executable -Parent) 'version.txt'),(Join-Path (Split-Path (Split-Path $context.Executable -Parent) -Parent) 'version.txt'))){
+            if(Test-Path -LiteralPath $versionFile -PathType Leaf){$candidate=([IO.File]::ReadAllText($versionFile)).Trim();$parsed=$null;if([version]::TryParse($candidate,[ref]$parsed)){$paymentVersion=$candidate;break}}
+        }
+        if([string]::IsNullOrWhiteSpace($paymentVersion)){$paymentVersion=$fileVersion};if([string]::IsNullOrWhiteSpace($paymentVersion)){$paymentVersion='Not detected'}
+        Write-Host ('  Payment Service version: '+$paymentVersion)
         Write-Host ('  Service: '+$context.Name);Write-Host ('  Config : '+$context.Path)
         if(-not $plan.Changes.Count){Write-Host '  Matching msblocks endpoints: None. No file changes or restart needed.';return [pscustomobject]@{Status='Pass';Message='No matching endpoints found; no changes made.';ReturnToMenu=$true}}
         foreach($change in $plan.Changes){Write-Host ('  '+$change.Setting+': '+$change.Before+' -> '+$change.After)}
@@ -153,7 +158,7 @@ function Invoke-PaymentEndpointMigration {
             Write-Host ('  Endpoint readback: Verified ('+$plan.Changes.Count+' URL(s))') -ForegroundColor Green
             Write-Host ('  Log check: '+$logNote) -ForegroundColor $(if($logs.Count -and -not $errors.Count){'Green'}else{'Yellow'})
             if($errors.Count){throw 'Payment Service log contains error/fatal entries after restart.'}
-            [pscustomobject]@{Status=$(if($logs.Count -and $startup.Count){'Pass'}else{'Skipped'});Message=$logNote;ReturnToMenu=$false;Service=$context.Name;ConfigPath=$context.Path;BackupPath=$changeResult.Backup;ChangedSettings=$plan.Changes;LogFiles=@($logs.FullName)}
+            [pscustomobject]@{Status=$(if($logs.Count -and $startup.Count){'Pass'}else{'Skipped'});Message=$logNote;ReturnToMenu=$false;Service=$context.Name;ServiceVersion=$paymentVersion;ConfigPath=$context.Path;BackupPath=$changeResult.Backup;ChangedSettings=$plan.Changes;LogFiles=@($logs.FullName)}
         }catch{
             $message=$_.Exception.Message
             if($stopAttempted -and -not $started){try{$now=Get-CimInstance -ClassName Win32_Service -Filter ("Name='"+$context.Name.Replace("'","''")+"'") -ErrorAction Stop;if($now.State -eq 'Stopped'){$r=Invoke-CimMethod -InputObject $now -MethodName StartService -ErrorAction Stop;if($r.ReturnValue -eq 0){[void](Wait-PaymentEndpointState $context.Name 'Running');$message+=' Service recovery start verified.'}}}catch{$message+=' Service recovery requires manual verification.'}}
