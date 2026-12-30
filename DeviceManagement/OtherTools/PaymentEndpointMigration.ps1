@@ -150,22 +150,15 @@ function Invoke-PaymentEndpointMigration {
             if($verified.ProcessId -ne $new.ProcessId -or $running.State -ne 'Running'){throw 'Service did not remain running after restart.'}
             $actual=Read-PaymentEndpointFile $context.Path;$runtime=ConvertFrom-PaymentEndpointJson $actual.Text
             foreach($item in $plan.Changes){$p=$runtime.PSObject.Properties|Where-Object Name -CEQ $item.Setting|Select-Object -First 1;if(-not $p -or $p.Value -cne $item.After){throw ('Endpoint readback failed: '+$item.Setting)}}
-            $logFile=$null;$logIsPostRestart=$false
-            if(Test-Path -LiteralPath 'C:\Logs' -PathType Container){
-                $availableLogs=@(Get-ChildItem -LiteralPath 'C:\Logs' -File -Filter 'Payment_Middleware_*' -ErrorAction Stop|Sort-Object LastWriteTimeUtc -Descending)
-                $logFile=$availableLogs|Where-Object {$_.LastWriteTimeUtc -ge $new.StartedUtc}|Select-Object -First 1
-                if($logFile){$logIsPostRestart=$true}else{$logFile=$availableLogs|Select-Object -First 1}
-            }
             $notepad=Join-Path $env:WINDIR 'System32\notepad.exe'
-            $notepadArguments=@(('"'+$context.Path+'"'))
-            if($logFile){$notepadArguments+=('"'+$logFile.FullName+'"')}
-            Start-Process -FilePath $notepad -ArgumentList $notepadArguments -ErrorAction Stop|Out-Null
+            Start-Process -FilePath $notepad -ArgumentList ('"'+$context.Path+'"') -ErrorAction Stop|Out-Null
             Write-Host ('  Opened AppSettings in Notepad: '+$context.Path) -ForegroundColor Green
-            if($logFile){Write-Host ('  Opened Payment Service log in Notepad: '+$logFile.FullName) -ForegroundColor Green;if(-not $logIsPostRestart){Write-Host '  No post-restart log timestamp was found; opened the newest matching log for manual review.' -ForegroundColor Yellow}}
-            else{Write-Host '  Payment Service log: no Payment_Middleware_* file found under C:\Logs.' -ForegroundColor Yellow}
+            $logDirectory='C:\Logs'
+            if(Test-Path -LiteralPath $logDirectory -PathType Container){Start-Process -FilePath (Join-Path $env:WINDIR 'explorer.exe') -ArgumentList ('"'+$logDirectory+'"') -ErrorAction Stop|Out-Null;Write-Host ('  Opened Payment Service log directory: '+$logDirectory) -ForegroundColor Green}
+            else{Write-Host ('  Payment Service log directory not found: '+$logDirectory) -ForegroundColor Yellow}
             Write-Host ('  Service restart: Verified (PID '+$new.ProcessId+')') -ForegroundColor Green
             Write-Host ('  Endpoint readback: Verified ('+$plan.Changes.Count+' URL(s))') -ForegroundColor Green
-            [pscustomobject]@{Status='Pass';Message='Endpoint readback verified; AppSettings and latest available post-restart log opened for manual review.';ReturnToMenu=$false;Service=$context.Name;ServiceVersion=$paymentVersion;ConfigPath=$context.Path;BackupPath=$changeResult.Backup;ChangedSettings=$plan.Changes;LogFile=$(if($logFile){$logFile.FullName}else{$null})}
+            [pscustomobject]@{Status='Pass';Message='Endpoint readback verified; AppSettings opened in Notepad and the log directory opened in File Explorer.';ReturnToMenu=$false;Service=$context.Name;ServiceVersion=$paymentVersion;ConfigPath=$context.Path;BackupPath=$changeResult.Backup;ChangedSettings=$plan.Changes;LogDirectory=$logDirectory}
         }catch{
             $message=$_.Exception.Message
             if($stopAttempted -and -not $started){try{$now=Get-CimInstance -ClassName Win32_Service -Filter ("Name='"+$context.Name.Replace("'","''")+"'") -ErrorAction Stop;if($now.State -eq 'Stopped'){$r=Invoke-CimMethod -InputObject $now -MethodName StartService -ErrorAction Stop;if($r.ReturnValue -eq 0){[void](Wait-PaymentEndpointState $context.Name 'Running');$message+=' Service recovery start verified.'}}}catch{$message+=' Service recovery requires manual verification.'}}

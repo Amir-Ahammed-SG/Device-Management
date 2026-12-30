@@ -99,8 +99,8 @@ To deploy the built release to the OrderMonkey Dokploy server:
 Reports write to `C:\Thorough Check\` when requested; restore points use its
 `Restore Points` subfolder. Other Tools includes Payment Service URL Migration,
 which backs up AppSettings to `C:\Restore Points`, verifies the endpoint updates,
-restarts the selected Payment Service after confirmation and opens AppSettings and
-the latest available post-restart Payment Middleware log in Notepad for manual review.
+restarts the selected Payment Service after confirmation, opens AppSettings in Notepad
+and opens `C:\Logs` in File Explorer for manual review.
 Explicit Apply operations may download/install their actual software and create installation
 logs as before; this change removes project-package storage, not those actions.
 The Windows 10 local Nmap installer is not included in memory delivery; it is
