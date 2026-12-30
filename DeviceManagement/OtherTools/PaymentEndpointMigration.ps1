@@ -150,12 +150,18 @@ function Invoke-PaymentEndpointMigration {
             if($verified.ProcessId -ne $new.ProcessId -or $running.State -ne 'Running'){throw 'Service did not remain running after restart.'}
             $actual=Read-PaymentEndpointFile $context.Path;$runtime=ConvertFrom-PaymentEndpointJson $actual.Text
             foreach($item in $plan.Changes){$p=$runtime.PSObject.Properties|Where-Object Name -CEQ $item.Setting|Select-Object -First 1;if(-not $p -or $p.Value -cne $item.After){throw ('Endpoint readback failed: '+$item.Setting)}}
-            $logFile=$null
-            if(Test-Path -LiteralPath 'C:\Logs' -PathType Container){$logFile=Get-ChildItem -LiteralPath 'C:\Logs' -File -Filter 'Payment_Middleware_*.txt' -ErrorAction Stop|Where-Object {$_.LastWriteTimeUtc -ge $new.StartedUtc}|Sort-Object LastWriteTimeUtc -Descending|Select-Object -First 1}
+            $logFile=$null;$logIsPostRestart=$false
+            if(Test-Path -LiteralPath 'C:\Logs' -PathType Container){
+                $availableLogs=@(Get-ChildItem -LiteralPath 'C:\Logs' -File -Filter 'Payment_Middleware_*.txt' -ErrorAction Stop|Sort-Object LastWriteTimeUtc -Descending)
+                $logFile=$availableLogs|Where-Object {$_.LastWriteTimeUtc -ge $new.StartedUtc}|Select-Object -First 1
+                if($logFile){$logIsPostRestart=$true}else{$logFile=$availableLogs|Select-Object -First 1}
+            }
             $notepad=Join-Path $env:WINDIR 'System32\notepad.exe'
-            Start-Process -FilePath $notepad -ArgumentList ('"'+$context.Path+'"') -ErrorAction Stop|Out-Null
+            $notepadArguments=@(('"'+$context.Path+'"'))
+            if($logFile){$notepadArguments+=('"'+$logFile.FullName+'"')}
+            Start-Process -FilePath $notepad -ArgumentList $notepadArguments -ErrorAction Stop|Out-Null
             Write-Host ('  Opened AppSettings in Notepad: '+$context.Path) -ForegroundColor Green
-            if($logFile){Start-Process -FilePath $notepad -ArgumentList ('"'+$logFile.FullName+'"') -ErrorAction Stop|Out-Null;Write-Host ('  Opened Payment Service log in Notepad: '+$logFile.FullName) -ForegroundColor Green}
+            if($logFile){Write-Host ('  Opened Payment Service log in Notepad: '+$logFile.FullName) -ForegroundColor Green;if(-not $logIsPostRestart){Write-Host '  No post-restart log timestamp was found; opened the newest matching log for manual review.' -ForegroundColor Yellow}}
             else{Write-Host '  Payment Service log: no post-restart Payment_Middleware_*.txt file found under C:\Logs.' -ForegroundColor Yellow}
             Write-Host ('  Service restart: Verified (PID '+$new.ProcessId+')') -ForegroundColor Green
             Write-Host ('  Endpoint readback: Verified ('+$plan.Changes.Count+' URL(s))') -ForegroundColor Green
