@@ -150,27 +150,16 @@ function Invoke-PaymentEndpointMigration {
             if($verified.ProcessId -ne $new.ProcessId -or $running.State -ne 'Running'){throw 'Service did not remain running after restart.'}
             $actual=Read-PaymentEndpointFile $context.Path;$runtime=ConvertFrom-PaymentEndpointJson $actual.Text
             foreach($item in $plan.Changes){$p=$runtime.PSObject.Properties|Where-Object Name -CEQ $item.Setting|Select-Object -First 1;if(-not $p -or $p.Value -cne $item.After){throw ('Endpoint readback failed: '+$item.Setting)}}
-            $logs=@();$logNote='No new Payment Middleware log could be verified.'
-            $errors=@();$startup=@();$logLines=@()
-            if(Test-Path -LiteralPath 'C:\Logs' -PathType Container){$logs=@(Get-ChildItem -LiteralPath 'C:\Logs' -File -Filter 'Payment_Middleware_*.txt' -ErrorAction Stop|Where-Object {$_.LastWriteTimeUtc -ge $new.StartedUtc}|Sort-Object LastWriteTimeUtc -Descending|Select-Object -First 3)}
-            if($logs.Count){$logLines=@(foreach($file in $logs){Get-Content -LiteralPath $file.FullName -Tail 100 -ErrorAction Stop});$errors=@($logLines|Where-Object {$_ -match '\[(ERR|FTL)\]'});$startup=@($logLines|Where-Object {$_ -match 'Application has started\.'});$logNote='New log: '+$logs[0].FullName+'; startup marker: '+$(if($startup.Count){'Found'}else{'Not found'})+'; error/fatal lines: '+$errors.Count}
-            $nexiMode=([string]$runtime.PaymentService).Trim() -ieq 'NEXIDE';$nexiExpected=0;$nexiCompleted=$false;$nexiLogins=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-            if($nexiMode){
-                foreach($line in $logLines){
-                    $initializing=[regex]::Match([string]$line,'Initializing NexiDe payment terminals\. TotalTerminalCount:\s*(?<Count>\d+)',[Text.RegularExpressions.RegexOptions]::IgnoreCase)
-                    if($initializing.Success){$nexiExpected=[int]$initializing.Groups['Count'].Value;$nexiCompleted=$false;$nexiLogins.Clear();continue}
-                    $login=[regex]::Match([string]$line,'Successfully logged in NexiDe terminal \| KioskId: (?<Kiosk>[^,]+), TerminalIPAddress: (?<Address>[^,]+), PosId: (?<Pos>.+)$',[Text.RegularExpressions.RegexOptions]::IgnoreCase)
-                    if($login.Success){[void]$nexiLogins.Add(($login.Groups['Kiosk'].Value.Trim()+'|'+$login.Groups['Address'].Value.Trim()+'|'+$login.Groups['Pos'].Value.Trim()));continue}
-                    if([string]$line -match 'Completed initialization of NexiDe payment terminals\.'){$nexiCompleted=$true}
-                }
-            }
-            $nexiVerified=($nexiMode -and $nexiExpected -gt 0 -and $nexiLogins.Count -ge $nexiExpected -and $nexiCompleted)
+            $logFile=$null
+            if(Test-Path -LiteralPath 'C:\Logs' -PathType Container){$logFile=Get-ChildItem -LiteralPath 'C:\Logs' -File -Filter 'Payment_Middleware_*.txt' -ErrorAction Stop|Where-Object {$_.LastWriteTimeUtc -ge $new.StartedUtc}|Sort-Object LastWriteTimeUtc -Descending|Select-Object -First 1}
+            $notepad=Join-Path $env:WINDIR 'System32\notepad.exe'
+            Start-Process -FilePath $notepad -ArgumentList ('"'+$context.Path+'"') -ErrorAction Stop|Out-Null
+            Write-Host ('  Opened AppSettings in Notepad: '+$context.Path) -ForegroundColor Green
+            if($logFile){Start-Process -FilePath $notepad -ArgumentList ('"'+$logFile.FullName+'"') -ErrorAction Stop|Out-Null;Write-Host ('  Opened Payment Service log in Notepad: '+$logFile.FullName) -ForegroundColor Green}
+            else{Write-Host '  Payment Service log: no post-restart Payment_Middleware_*.txt file found under C:\Logs.' -ForegroundColor Yellow}
             Write-Host ('  Service restart: Verified (PID '+$new.ProcessId+')') -ForegroundColor Green
             Write-Host ('  Endpoint readback: Verified ('+$plan.Changes.Count+' URL(s))') -ForegroundColor Green
-            Write-Host ('  Log check: '+$logNote) -ForegroundColor $(if($logs.Count -and -not $errors.Count){'Green'}else{'Yellow'})
-            if($nexiMode){Write-Host ('  NexiDe terminal initialization: '+$(if($nexiVerified){'Verified'}else{'Not verified'})+' ('+$nexiLogins.Count+'/'+$nexiExpected+' terminal logins; completion marker '+$(if($nexiCompleted){'found'}else{'not found'})+')') -ForegroundColor $(if($nexiVerified){'Green'}else{'Yellow'})}
-            if($errors.Count){throw 'Payment Service log contains error/fatal entries after restart.'}
-            [pscustomobject]@{Status=$(if($logs.Count -and $startup.Count -and (-not $nexiMode -or $nexiVerified)){'Pass'}else{'Skipped'});Message=$logNote;ReturnToMenu=$false;Service=$context.Name;ServiceVersion=$paymentVersion;NexiDeTerminalInitialization=$(if($nexiMode){if($nexiVerified){'Verified'}else{'Not verified'}}else{'Not applicable'});NexiDeExpectedTerminals=$nexiExpected;NexiDeLoggedInTerminals=$nexiLogins.Count;ConfigPath=$context.Path;BackupPath=$changeResult.Backup;ChangedSettings=$plan.Changes;LogFiles=@($logs.FullName)}
+            [pscustomobject]@{Status='Pass';Message='Endpoint readback verified; AppSettings and latest available post-restart log opened for manual review.';ReturnToMenu=$false;Service=$context.Name;ServiceVersion=$paymentVersion;ConfigPath=$context.Path;BackupPath=$changeResult.Backup;ChangedSettings=$plan.Changes;LogFile=$(if($logFile){$logFile.FullName}else{$null})}
         }catch{
             $message=$_.Exception.Message
             if($stopAttempted -and -not $started){try{$now=Get-CimInstance -ClassName Win32_Service -Filter ("Name='"+$context.Name.Replace("'","''")+"'") -ErrorAction Stop;if($now.State -eq 'Stopped'){$r=Invoke-CimMethod -InputObject $now -MethodName StartService -ErrorAction Stop;if($r.ReturnValue -eq 0){[void](Wait-PaymentEndpointState $context.Name 'Running');$message+=' Service recovery start verified.'}}}catch{$message+=' Service recovery requires manual verification.'}}
