@@ -107,7 +107,7 @@ Audit checks enabled inbound TCP Allow rules that explicitly list a required por
 
 ## Standalone maintenance tools
 
-From the main menu, choose **Other Tools**, then **Kiosk Launcher Task Scheduler**,
+From the main menu, choose **Other Tools**, then **Payment Service URL Migration**,
 **Zabbix Installer** or **Nmap Installer**. These tools run in elevated 64-bit
 Windows PowerShell and do not run a full Audit/Apply. Results appear in the
 terminal. Declining the Y/N prompt returns to Other Tools without changes;
@@ -115,16 +115,9 @@ completed/failed results remain visible until you press Enter.
 
 | Tool | Behavior |
 | --- | --- |
-| Kiosk Launcher Task Scheduler | Selects an enabled existing local user with `Scripts\LaunchKiosk.ps1`; asks you to choose if multiple profiles match. Verifies the profile, launcher syntax and task. With confirmation, creates or repairs only the root `\Launch Kiosk` task for that user: interactive sign-in, Limited privileges, 5-second logon delay. Existing valid tasks are kept. Multiple/non-root tasks and tasks belonging to another account require manual review. |
+| Payment Service URL Migration | Updates the three Payment Service AppSettings base URLs when they use `msblocks.selise.biz` or `msblocks.selisestage.com`, preserving paths and comments. Creates a verified backup under `C:\Restore Points`, restarts the selected service after confirmation, and reports service and log readback. Already migrated configurations do not trigger a restart. |
 | Zabbix Installer | Prompts for a separate monitoring hostname after installation approval, with the full Windows DNS hostname suggested. Installs only when the agent is missing, then verifies Running / Automatic and the selected hostname. Existing valid custom names are preserved. A running Automatic agent with a missing/blank hostname can be configured after confirmation, with backup and verified agent restart. Existing unhealthy services and ambiguous/dynamic configurations require manual review. |
 | Nmap Installer | Keeps an existing installation and verifies `nmap --version`; it does not run network scans. On Windows 11, uses the existing `Insecure.Nmap` winget route without upgrading an existing installation. Windows 10 uses a checksum-verified local setup wizard. |
-
-Before repairing an existing owned kiosk task, the tool saves its original XML
-under `C:\Thorough Check\Restore Points` and verifies the backup. Task changes
-detected during confirmation or immediately before registration stop the repair.
-The tool never starts the task or changes the launcher, Startup BAT, accounts or
-Windows computer name. If task readback fails, the result remains failed and
-identifies the backup for manual recovery; an unknown task state is preserved.
 
 For Windows 10 Nmap installation, prepare `Packages\Nmap` with
 `Save-NmapPackage.ps1`, then run the local project copy. The CDN bundle does not
@@ -135,7 +128,7 @@ The winget path retains the project's existing flags; see [Microsoft's install c
 For local standalone use:
 
 ```powershell
-.\OtherTools\KioskMaintenance.ps1 -ToolId KioskLauncherTask
+.\OtherTools\PaymentEndpointMigration.ps1
 .\OtherTools\KioskMaintenance.ps1 -ToolId ZabbixInstaller
 .\OtherTools\KioskMaintenance.ps1 -ToolId NmapInstaller
 ```

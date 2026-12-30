@@ -534,9 +534,7 @@ while (-not $exitRequested) {
         'OtherTools' {
             Show-DeviceManagementHeader -Title 'Other Tools'
             $tools=@(
-                [pscustomobject]@{Id='PaymentCronJob';DisplayName='Payment Cron Job';ImplementationState='Ready'}
                 [pscustomobject]@{Id='PaymentEndpointMigration';DisplayName='Payment Service URL Migration';ImplementationState='Ready'}
-                [pscustomobject]@{Id='KioskLauncherTask';DisplayName='Kiosk Launcher Task Scheduler';ImplementationState='Ready'}
                 [pscustomobject]@{Id='ZabbixInstaller';DisplayName='Zabbix Installer';ImplementationState='Ready'}
                 [pscustomobject]@{Id='NmapInstaller';DisplayName='Nmap Installer';ImplementationState='Ready'}
             )
