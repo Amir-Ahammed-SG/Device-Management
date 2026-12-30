@@ -152,7 +152,7 @@ function Invoke-PaymentEndpointMigration {
             foreach($item in $plan.Changes){$p=$runtime.PSObject.Properties|Where-Object Name -CEQ $item.Setting|Select-Object -First 1;if(-not $p -or $p.Value -cne $item.After){throw ('Endpoint readback failed: '+$item.Setting)}}
             $logFile=$null;$logIsPostRestart=$false
             if(Test-Path -LiteralPath 'C:\Logs' -PathType Container){
-                $availableLogs=@(Get-ChildItem -LiteralPath 'C:\Logs' -File -Filter 'Payment_Middleware_*.txt' -ErrorAction Stop|Sort-Object LastWriteTimeUtc -Descending)
+                $availableLogs=@(Get-ChildItem -LiteralPath 'C:\Logs' -File -Filter 'Payment_Middleware_*' -ErrorAction Stop|Sort-Object LastWriteTimeUtc -Descending)
                 $logFile=$availableLogs|Where-Object {$_.LastWriteTimeUtc -ge $new.StartedUtc}|Select-Object -First 1
                 if($logFile){$logIsPostRestart=$true}else{$logFile=$availableLogs|Select-Object -First 1}
             }
@@ -162,7 +162,7 @@ function Invoke-PaymentEndpointMigration {
             Start-Process -FilePath $notepad -ArgumentList $notepadArguments -ErrorAction Stop|Out-Null
             Write-Host ('  Opened AppSettings in Notepad: '+$context.Path) -ForegroundColor Green
             if($logFile){Write-Host ('  Opened Payment Service log in Notepad: '+$logFile.FullName) -ForegroundColor Green;if(-not $logIsPostRestart){Write-Host '  No post-restart log timestamp was found; opened the newest matching log for manual review.' -ForegroundColor Yellow}}
-            else{Write-Host '  Payment Service log: no post-restart Payment_Middleware_*.txt file found under C:\Logs.' -ForegroundColor Yellow}
+            else{Write-Host '  Payment Service log: no Payment_Middleware_* file found under C:\Logs.' -ForegroundColor Yellow}
             Write-Host ('  Service restart: Verified (PID '+$new.ProcessId+')') -ForegroundColor Green
             Write-Host ('  Endpoint readback: Verified ('+$plan.Changes.Count+' URL(s))') -ForegroundColor Green
             [pscustomobject]@{Status='Pass';Message='Endpoint readback verified; AppSettings and latest available post-restart log opened for manual review.';ReturnToMenu=$false;Service=$context.Name;ServiceVersion=$paymentVersion;ConfigPath=$context.Path;BackupPath=$changeResult.Backup;ChangedSettings=$plan.Changes;LogFile=$(if($logFile){$logFile.FullName}else{$null})}
