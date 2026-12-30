@@ -28,10 +28,10 @@ function Invoke-ConfiguredOperation {
 }
 
 function Invoke-DeviceManagementOtherTool {
-    param([Parameter(Mandatory=$true)][string]$RootPath,[Parameter(Mandatory=$true)][ValidateSet('PaymentCronJob','KioskLauncherTask','ZabbixInstaller','NmapInstaller')][string]$ToolId)
-    $file=if($ToolId -eq 'PaymentCronJob'){'PaymentCronJob.ps1'}else{'KioskMaintenance.ps1'}
+    param([Parameter(Mandatory=$true)][string]$RootPath,[Parameter(Mandatory=$true)][ValidateSet('PaymentCronJob','PaymentEndpointMigration','KioskLauncherTask','ZabbixInstaller','NmapInstaller')][string]$ToolId)
+    $file=switch($ToolId){'PaymentCronJob'{'PaymentCronJob.ps1'}'PaymentEndpointMigration'{'PaymentEndpointMigration.ps1'}default{'KioskMaintenance.ps1'}}
     $parameters=@{MenuRun=$true}
-    if($ToolId -ne 'PaymentCronJob'){$parameters.ToolId=$ToolId;$parameters.ProjectRoot=$RootPath}
+    if($ToolId -in @('KioskLauncherTask','ZabbixInstaller','NmapInstaller')){$parameters.ToolId=$ToolId;$parameters.ProjectRoot=$RootPath}
     $embedded=Get-Variable -Name MemoryBundle -Scope Script -ErrorAction SilentlyContinue
     if($null -ne $embedded){
         $resource='DeviceManagement/OtherTools/'+$file

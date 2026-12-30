@@ -58,7 +58,7 @@ System Check/
 | `Config/` | Client rules, operation availability, kiosk URLs, and payment package data. |
 | `Checks/KIOSK/` | Dispatcher invoking the shared check engine for the selected client and mode. |
 | `Installations/KIOSK/` | Shared kiosk installation scripts using Microsoft Edge. |
-| `OtherTools/` | Payment cron job and standalone maintenance utilities (`KioskMaintenance.ps1`). |
+| `OtherTools/` | Payment cron job, Payment Service URL migration and standalone maintenance utilities. |
 | `Packages/Nmap/` | Preparation tools for an optional verified local offline Nmap installer. |
 | `Tests/` | Automated regression test suites, synthetic data fixtures, and browser-based test runners. |
 | `Deployment/` | Release building tools, in-memory bundler, and PSScriptAnalyzer policy. |

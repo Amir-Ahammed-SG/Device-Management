@@ -39,7 +39,7 @@ The CDN bundle embeds these dependencies in memory.
 | `Core/Kiosk/Common.ps1` | Console progress, apply confirmation, result objects and shared utilities. |
 | `Checks/KIOSK/` | Executes the shared engine for the selected client and mode. |
 | `Installations/KIOSK/` | Shared installation handler, Edge setup and [setup instructions](Installations/KIOSK/README.md). |
-| `OtherTools/` | Payment Cron Job, kiosk launch-task maintenance, Zabbix and Nmap installation. |
+| `OtherTools/` | Payment Cron Job, Payment Service URL migration, kiosk launch-task maintenance, Zabbix and Nmap installation. |
 | `Packages/Nmap/` | Instructions and preparation script for an optional verified local installer. Installer binaries are ignored by Git. |
 | `Handlers/` | Returns Unavailable for operations that are not implemented. |
 | `Tests/` | Current isolated regression scripts, shared helpers and historical renderer fixtures. |
