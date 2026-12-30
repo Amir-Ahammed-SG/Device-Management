@@ -127,7 +127,7 @@ function Invoke-PaymentEndpointMigration {
         if([string]::IsNullOrWhiteSpace($paymentVersion)){$paymentVersion=$fileVersion};if([string]::IsNullOrWhiteSpace($paymentVersion)){$paymentVersion='Not detected'}
         Write-Host ('  Payment Service version: '+$paymentVersion)
         Write-Host ('  Service: '+$context.Name);Write-Host ('  Config : '+$context.Path)
-        if(-not $plan.Changes.Count){Write-Host '  Already up to date: no endpoint URLs need migration. No changes made; service restart not needed.' -ForegroundColor Green;return [pscustomobject]@{Status='Pass';Message='Already up to date; no endpoint changes or service restart needed.';ReturnToMenu=$true}}
+        if(-not $plan.Changes.Count){Write-Host '  Already up to date: no endpoint URLs need migration. No changes made; service restart not needed.' -ForegroundColor Green;return [pscustomobject]@{Status='Pass';Message='Already up to date; no endpoint changes or service restart needed.';ReturnToMenu=$false}}
         foreach($change in $plan.Changes){Write-Host ('  '+$change.Setting+': '+$change.Before+' -> '+$change.After)}
         do{$answer=([string](Read-Host '  Replace these endpoints and restart the selected Payment Service? [Y/N]')).Trim()}while($answer -notin @('Y','N'))
         if($answer -eq 'N'){Write-Host '  Cancelled; no changes made.';return [pscustomobject]@{Status='Skipped';Message='Cancelled; no changes made.';ReturnToMenu=$true}}
